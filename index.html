@@ -286,18 +286,6 @@
         .system-name { color: var(--blue); font-size: 1.2rem; font-weight: 800; margin-bottom: 5px; display: flex; align-items: center; }
         .system-name::before { content: '▸'; color: var(--orange); font-size: 1.5rem; margin-right: 10px; }
 
-        /* Game 2 Button Style */
-        #startGameBtn {
-            background: var(--orange);
-            color: #fff;
-            border: 2px solid var(--orange);
-            font-weight:900;
-            padding:.6rem 1rem;
-            border-radius:10px;
-            cursor: pointer;
-        }
-        #startGameBtn:hover { background: var(--orange-700); border-color: var(--orange-700); }
-
         @media (min-width:900px){ .board{ grid-template-columns: 360px 1fr; align-items:start; } .panel{ order:1; } .stage{ order:2; } }
         @media (max-width:899px){
             header{ margin-top:1.6rem; }
@@ -382,7 +370,7 @@
     <!-- Pantalla Juego 2 (SIN FASE DE REPASO, COMIENZA DIRECTO) -->
     <section class="screen" id="game2Screen" translate="no">
         <header>
-            <h1>Identify and point the parts of the plant</h1>
+            <h1>Identify and point parts of plant</h1>
         </header>
         <div class="game-info">
             <div class="timer" id="timerGame2">00:00.0</div>
@@ -861,7 +849,6 @@
         const pair = game2Targets[i];
         if(!pair) return;
         wordDisplay.textContent = pair.word;
-        // Delay de 500ms para que no se solape con acierto/error
         playWordAudio(pair.word, 500); 
     }
 
@@ -870,15 +857,19 @@
         const idxClicked = +this.dataset.idx;
         const currentIdx = playOrder[playIndex];
         
+        // Si el ítem ya fue acertado (resuelto), ignorar clic
         if(answered.has(currentIdx)) return;
 
-        if (currentWordAudio) { currentWordAudio.pause(); currentWordAudio.currentTime = 0; currentWordAudio = null; }
-        if (pendingAudioTimeout) { clearTimeout(pendingAudioTimeout); pendingAudioTimeout = null; }
-
+        // Incrementar intentos SIEMPRE (penalización)
         attemptsGame2++;
         document.getElementById('attemptsGame2').textContent = attemptsGame2;
 
+        // Parar audios previos
+        if (currentWordAudio) { currentWordAudio.pause(); currentWordAudio.currentTime = 0; currentWordAudio = null; }
+        if (pendingAudioTimeout) { clearTimeout(pendingAudioTimeout); pendingAudioTimeout = null; }
+
         if(idxClicked === currentIdx){
+            // --- ACIERTO ---
             this.classList.add('flash-green');
             playSound('correct');
             
@@ -888,9 +879,21 @@
                 this.style.borderColor = '#000000';
             }, 200);
 
+            // Solo al acertar se añade a "answered" (resuelto) y se aumenta el progreso
             answered.add(currentIdx); correctCountGame2++; 
             updateProgress('progressFillGame2', 50 + (answered.size/5)*50);
+
+            if(answered.size === game2Targets.length) { 
+                setTimeout(finishGame, 500); 
+            } else {
+                playIndex++;
+                if (playIndex >= playOrder.length) playIndex = playOrder.length - 1;
+                setWordDisplayByIndex(playOrder[playIndex]);
+            }
         } else {
+            // --- ERROR ---
+            // Visual de error, pero NO se añade a "answered".
+            // El jugador debe seguir intentando hasta acertar.
             this.classList.add('flash-red');
             playSound('error');
             
@@ -899,18 +902,9 @@
                 this.style.backgroundColor = '#ffffff';
                 this.style.borderColor = '#000000';
             }, 200);
-
-            answered.add(currentIdx); 
-            updateProgress('progressFillGame2', 50 + (answered.size/5)*50);
-        }
-
-        if(answered.size === game2Targets.length) { 
-            setTimeout(finishGame, 500); 
-        }
-        else {
-            playIndex++;
-            if (playIndex >= playOrder.length) playIndex = playOrder.length - 1;
-            setWordDisplayByIndex(playOrder[playIndex]);
+            
+            // Aquí NO avanzamos al siguiente ítem (playIndex no cambia)
+            // El jugador vuelve a intentar hacer clic en la casilla correcta.
         }
     }
 
